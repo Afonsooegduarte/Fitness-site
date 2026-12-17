@@ -4,7 +4,7 @@ import { useStore } from '../store/store';
 import type { NutritionPlan, WorkoutPlan } from '../store/types';
 import { diffPlans, type DiffRow } from '../lib/diff';
 import { savePlanVersion } from '../lib/actions';
-import { macros } from '../lib/domain';
+import { macros, planRest } from '../lib/domain';
 import { fmtDateTime, num } from '../lib/utils';
 import { Drawer, Empty, Seg, useToast, ConfirmButton } from '../components/ui';
 
@@ -54,7 +54,7 @@ export function PlanPreview({ kind, plan }: { kind: 'treino' | 'nutricao'; plan:
                 {it.group && <span className="grp on">{it.group}</span>}
                 <span>{db.exercises.find((e) => e.id === it.exerciseId)?.name}</span>
                 <span className="spacer" />
-                <span className="num muted">{it.sets} × {it.reps}, {it.rest == null ? 'descanso por preencher' : it.rest + ' s'}</span>
+                <span className="num muted">{it.sets} × {it.reps}, {it.rest == null ? `pausa do plano (${planRest(p)} s)` : it.rest + ' s'}</span>
               </div>
             ))}
           </div>

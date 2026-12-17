@@ -129,6 +129,7 @@ export interface Exercise {
   needs: ID[]; // equipamentos do catálogo necessários; vazio = dá para fazer em qualquer sítio
   videoUrl: string;
   instructions: string;
+  photos?: string[]; // fotos de execução (data URL), máximo 3
 }
 
 export interface WorkoutItem {
@@ -136,7 +137,7 @@ export interface WorkoutItem {
   exerciseId: ID;
   sets: number;
   reps: string;
-  rest: number | null; // segundos; null = por preencher (conta como 0)
+  rest: number | null; // segundos; null = usa a pausa entre séries do plano
   notes: string;
   group: string; // ex.: "A" para superset/circuito; vazio = isolado
   alternatives: ID[];
@@ -153,6 +154,7 @@ export interface WorkoutPlan {
   name: string;
   description: string;
   studentId: ID | null; // null = modelo da biblioteca
+  restDefault?: number; // pausa entre séries (s) para exercícios sem descanso próprio; sem valor = 90 s
   days: WorkoutDay[];
   updatedAt: string;
 }

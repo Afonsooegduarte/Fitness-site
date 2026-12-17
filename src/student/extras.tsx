@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, BellOff, Camera, Check, ChevronRight, Images, Minus, Play, Plus, SkipForward, Timer } from 'lucide-react';
-import type { Assessment, DB, SetLog, Student, WorkoutDay } from '../store/types';
+import type { Assessment, DB, SetLog, Student, WorkoutDay, WorkoutPlan } from '../store/types';
+import { restOf } from '../lib/domain';
 import { notify } from '../lib/actions';
 import { fmtDate, today, uid } from '../lib/utils';
 import { streakOf } from '../lib/streak';
@@ -249,7 +250,7 @@ function beep() {
   try { navigator.vibrate?.([200, 80, 200]); } catch { /* sem vibração */ }
 }
 
-export function GuidedWorkout({ db, s, mutate, toast, day, onExit }: P & { day: WorkoutDay; onExit: () => void }) {
+export function GuidedWorkout({ db, s, mutate, toast, day, plan, onExit }: P & { day: WorkoutDay; plan: WorkoutPlan; onExit: () => void }) {
   const logs = s.setLogs ?? [];
   const todayLogs = logs.filter((l) => l.date === today());
   const [draft, setDraft] = useState<Record<string, { w: string; r: string }>>({});
@@ -270,7 +271,7 @@ export function GuidedWorkout({ db, s, mutate, toast, day, onExit }: P & { day: 
   const doneN = day.items.reduce((n, it) => n + todayLogs.filter((l) => l.exerciseId === it.exerciseId && l.set <= it.sets).length, 0);
   const key = (exId: string, n: number) => exId + ':' + n;
 
-  const toggleSet = (exId: string, n: number, defReps: string, restS: number | null, exName: string) => {
+  const toggleSet = (exId: string, n: number, defReps: string, restS: number, exName: string) => {
     const done = todayLogs.find((l) => l.exerciseId === exId && l.set === n);
     const k = key(exId, n);
     const prev = lastLog(logs, exId, n);
@@ -284,7 +285,7 @@ export function GuidedWorkout({ db, s, mutate, toast, day, onExit }: P & { day: 
       st.lastActivity = today();
     });
     if (!done) {
-      const secs = restS ?? 60;
+      const secs = restS;
       if (secs > 0) setRest({ end: Date.now() + secs * 1000, total: secs, label: `Descanso depois de ${exName}, série ${n}` });
     }
   };
@@ -332,10 +333,12 @@ export function GuidedWorkout({ db, s, mutate, toast, day, onExit }: P & { day: 
           <div key={it.id} className="p-card">
             <div className="row">
               {it.group && <span className="grp on" style={{ background: 'var(--app-primary)' }}>{it.group}</span>}
+              {ex?.photos?.[0] && <img src={ex.photos[0]} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: 'cover' }} />}
               <span className="strong">{name}</span>
             </div>
+            {it.notes && <div className="coach-note"><b>Nota do treinador</b>{it.notes}</div>}
             <div className="faint small mt-sm">
-              {it.sets} × {it.reps}{it.rest != null ? `, ${it.rest} s de descanso` : ''}.{' '}
+              {it.sets} × {it.reps}, {restOf(it, plan)} s de pausa entre séries.{' '}
               {prev1 ? `Da última vez (${fmtDate(prev1.date)}): ${prev1.weight != null ? prev1.weight + ' kg × ' : ''}${prev1.reps}.` : 'Primeira vez: regista o peso que usares.'}
             </div>
             <div className="stack-sm mt-sm">
@@ -356,7 +359,7 @@ export function GuidedWorkout({ db, s, mutate, toast, day, onExit }: P & { day: 
                       type="button"
                       aria-pressed={!!done}
                       aria-label={done ? `Desmarcar série ${n}` : `Marcar série ${n} como feita`}
-                      onClick={() => toggleSet(it.exerciseId, n, it.reps, it.rest, name)}
+                      onClick={() => toggleSet(it.exerciseId, n, it.reps, restOf(it, plan), name)}
                       style={{ width: 44, height: 40, borderRadius: 10, border: '1px solid ' + (done ? 'var(--green)' : 'var(--line)'), background: done ? 'var(--green)' : 'transparent', color: done ? '#fff' : 'inherit', display: 'grid', placeItems: 'center', cursor: 'pointer' }}
                     >
                       <Check size={18} />

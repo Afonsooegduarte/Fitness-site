@@ -3,7 +3,7 @@ import { Home, Dumbbell, Apple, ChefHat, ClipboardCheck, MessageCircle, ChevronR
 import { useStore } from '../store/store';
 import type { DB, Meal, Student } from '../store/types';
 import { navigate, useRoute } from '../lib/router';
-import { dayDuration, eventsOn, macros, visibleStudents, lastM } from '../lib/domain';
+import { dayDuration, restOf, eventsOn, macros, visibleStudents, lastM } from '../lib/domain';
 import { diffPlans } from '../lib/diff';
 import { notify, sendStudentMessage } from '../lib/actions';
 import { addDays, fmtDate, fmtDateTime, fmtDuration, fmtLongDate, num, relative, today, uid, WEEKDAYS } from '../lib/utils';
@@ -75,14 +75,17 @@ export function StudentPhone({ studentId, dbOverride, readOnly, fullscreen }: { 
   const mutate = readOnly ? () => toast('Pré-visualização: as ações estão desligadas') : store.mutate;
   const s = db.students.find((x) => x.id === studentId);
   const b = db.branding;
-  const tabs = ([
-    { id: 'hoje', label: 'Hoje', icon: Home, on: true },
+  const others = ([
     { id: 'treino', label: 'Treino', icon: Dumbbell, on: b.modules.treino },
     { id: 'nutricao', label: 'Nutrição', icon: Apple, on: b.modules.nutricao },
     { id: 'receitas', label: 'Receitas', icon: ChefHat, on: b.modules.receitas },
     { id: 'checkin', label: 'Check-in', icon: ClipboardCheck, on: b.modules.checkin },
     { id: 'chat', label: 'Chat', icon: MessageCircle, on: b.modules.chat },
   ] as const).filter((t) => t.on);
+  // "Hoje" (a casa) fica no meio da barra, seja qual for o número de módulos ligados.
+  const home = { id: 'hoje', label: 'Hoje', icon: Home, on: true } as const;
+  const mid = Math.floor(others.length / 2);
+  const tabs = [...others.slice(0, mid), home, ...others.slice(mid)];
   const [tab, setTab] = useState<PTab>('hoje');
   const [reminder, closeReminder] = useDailyReminder(db, readOnly ? undefined : s);
   if (!s) return <p className="faint">Sem alunos para pré-visualizar.</p>;
@@ -174,7 +177,7 @@ function TodayTab({ db, s, mutate, toast, go }: Ctx) {
       {db.branding.modules.treino && day && (
         <div className="p-card">
           <div className="row"><Dumbbell size={17} /><span className="strong">Treino de hoje: {day.name}</span></div>
-          <div className="faint small mt-sm">{day.items.length} exercícios, cerca de {fmtDuration(dayDuration(day))}</div>
+          <div className="faint small mt-sm">{day.items.length} exercícios, cerca de {fmtDuration(dayDuration(day, wp))}</div>
           <div className="row mt-sm">
             <PBtn onClick={() => go('treino')}>Ver treino</PBtn>
           </div>
@@ -370,7 +373,7 @@ function WorkoutTab({ db, s, mutate, toast }: Ctx) {
   const [guided, setGuided] = useState(false);
   if (!wp) return <div className="p-card faint">Ainda não tens plano de treino. O teu treinador está a prepará-lo.</div>;
   const d = wp.days[day];
-  if (guided) return <GuidedWorkout db={db} s={s} mutate={mutate} toast={toast} day={d} onExit={() => setGuided(false)} />;
+  if (guided) return <GuidedWorkout db={db} s={s} mutate={mutate} toast={toast} day={d} plan={wp} onExit={() => setGuided(false)} />;
   const started = (s.setLogs ?? []).some((l) => l.date === today() && d.items.some((it) => it.exerciseId === l.exerciseId));
   return (
     <>
@@ -378,7 +381,7 @@ function WorkoutTab({ db, s, mutate, toast }: Ctx) {
       <div className="row-wrap">
         {wp.days.map((x, i) => <button key={x.id} className={`chip ${i === day ? 'on' : ''}`} onClick={() => setDay(i)}>{x.name}</button>)}
       </div>
-      <div className="faint small">Cerca de {fmtDuration(dayDuration(d))}</div>
+      <div className="faint small">Cerca de {fmtDuration(dayDuration(d, wp))}</div>
       <StartWorkoutButton started={started} onClick={() => setGuided(true)} />
       {d.items.map((it) => {
         const ex = db.exercises.find((e) => e.id === it.exerciseId);
@@ -388,12 +391,17 @@ function WorkoutTab({ db, s, mutate, toast }: Ctx) {
               {it.group && <span className="grp on" style={{ background: 'var(--app-primary)' }}>{it.group}</span>}
               <span className="strong">{ex?.name}</span>
             </div>
+            {ex?.photos?.length ? (
+              <div className="row mt-sm" style={{ gap: 6, overflowX: 'auto' }}>
+                {ex.photos.map((src, i) => <img key={i} src={src} alt={`${ex.name}, foto ${i + 1}`} style={{ width: 96, height: 96, borderRadius: 10, objectFit: 'cover', flex: 'none' }} />)}
+              </div>
+            ) : null}
             <div className="row small mt-sm num">
               <span><b>{it.sets}</b> séries</span>
               <span><b>{it.reps}</b> reps</span>
-              {it.rest != null && <span>{it.rest} s descanso</span>}
+              <span>{restOf(it, wp)} s de pausa</span>
             </div>
-            {it.notes && <div className="faint small mt-sm">{it.notes}</div>}
+            {it.notes && <div className="coach-note"><b>Nota do treinador</b>{it.notes}</div>}
             {missingEquipment(db, ex, gym).length > 0 && <div className="small mt-sm" style={{ color: 'var(--red)' }}>Não há {missingEquipment(db, ex, gym).map((m) => m.name.toLowerCase()).join(', ')} no teu ginásio. Usa uma alternativa ou fala com o treinador.</div>}
             {it.alternatives.length > 0 && <div className="faint small mt-sm">Se o aparelho estiver ocupado: {it.alternatives.map((a) => db.exercises.find((e) => e.id === a)?.name).join(', ')}</div>}
           </div>

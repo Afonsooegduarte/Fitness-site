@@ -21,7 +21,7 @@ function flattenWorkout(db: DB, p: WorkoutPlan): Flat {
         fields: {
           Séries: String(it.sets),
           Repetições: it.reps,
-          Descanso: it.rest == null ? 'por preencher' : `${it.rest} s`,
+          Descanso: it.rest == null ? 'pausa do plano' : `${it.rest} s`,
           Notas: it.notes || '—',
           Grupo: it.group || '—',
           Alternativas: it.alternatives.map((a) => db.exercises.find((e) => e.id === a)?.name).join(', ') || '—',

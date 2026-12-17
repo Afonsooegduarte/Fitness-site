@@ -1,4 +1,4 @@
-import type { CalendarEvent, DB, FoodPortion, Measurement, Student, WorkoutDay, Role } from '../store/types';
+import type { CalendarEvent, DB, FoodPortion, Measurement, Student, WorkoutDay, WorkoutItem, WorkoutPlan, Role } from '../store/types';
 import { addDays, addMonths, diffDays, parseISO, today, isBirthdayToday, toISO } from './utils';
 
 export const PLAN_LIMITS = { base: 25, pro: 75, plus: 200 } as const;
@@ -49,10 +49,27 @@ export function macros(db: DB, items: FoodPortion[]) {
   return t;
 }
 
-// Tempo estimado: 40 s de trabalho por série + descanso. Descanso por preencher conta como 0 s.
+// Pausa entre séries: a do exercício, senão a do plano, senão 90 s.
+export const DEFAULT_REST = 90;
+export const planRest = (plan?: Pick<WorkoutPlan, 'restDefault'> | null) => plan?.restDefault ?? DEFAULT_REST;
+export const restOf = (it: Pick<WorkoutItem, 'rest'>, plan?: Pick<WorkoutPlan, 'restDefault'> | null) => it.rest ?? planRest(plan);
+
+// Tempo estimado: 40 s de trabalho por série + pausa entre séries.
 export const WORK_SECONDS = 40;
-export function dayDuration(day: WorkoutDay) {
-  return day.items.reduce((acc, it) => acc + it.sets * WORK_SECONDS + Math.max(0, it.sets - 1) * (it.rest ?? 0), 0);
+
+// Volume: total de séries do dia e séries por grupo muscular (do maior para o menor).
+export function dayVolume(db: DB, day: WorkoutDay) {
+  const by = new Map<string, number>();
+  let sets = 0;
+  for (const it of day.items) {
+    sets += it.sets;
+    const m = db.exercises.find((e) => e.id === it.exerciseId)?.muscle || 'Outro';
+    by.set(m, (by.get(m) ?? 0) + it.sets);
+  }
+  return { sets, byMuscle: Array.from(by).sort((a, b) => b[1] - a[1]) };
+}
+export function dayDuration(day: WorkoutDay, plan?: Pick<WorkoutPlan, 'restDefault'> | null) {
+  return day.items.reduce((acc, it) => acc + it.sets * WORK_SECONDS + Math.max(0, it.sets - 1) * restOf(it, plan), 0);
 }
 
 export const firstM = (s: Student): Measurement | undefined => s.measurements[0];

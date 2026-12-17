@@ -284,7 +284,7 @@ function Plans({ s }: { s: Student }) {
         {wp ? (
           <div className="sub">
             <div className="strong">{wp.name}</div>
-            <div className="faint">{wp.days.length} dias, cerca de {fmtDuration(dayDuration(wp.days[0]))} por sessão. Atualizado {relative(wp.updatedAt)}.</div>
+            <div className="faint">{wp.days.length} dias, cerca de {fmtDuration(dayDuration(wp.days[0], wp))} por sessão. Atualizado {relative(wp.updatedAt)}.</div>
           </div>
         ) : <p className="faint">Sem plano atribuído.</p>}
         <div className="row-wrap">

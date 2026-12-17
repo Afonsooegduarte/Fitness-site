@@ -1,6 +1,7 @@
 import type { DB, Equipment, EquipmentCategory, Exercise, Gym, Question, Student } from '../store/types';
 import { today } from './utils';
 import { seedGymCheckins } from './streak';
+import { OFF_FOODS } from '../store/foodCatalog';
 
 // Catálogo próprio de ginásios e equipamentos (opção A): não existe uma base de dados pública
 // com o equipamento de cada ginásio, por isso a equipa mantém esta lista à mão.
@@ -143,6 +144,12 @@ export function migrate(raw: DB): DB {
   }
   if (!Array.isArray(db.quickReplies)) db.quickReplies = [...DEFAULT_QUICK_REPLIES];
   if (db.version < 3) db.version = 3;
+  if (db.version < 4) {
+    // Junta a tabela de alimentos OFF 2027 uma única vez; os que o treinador já tenha não são duplicados.
+    const have = new Set(db.foods.map((f) => f.id));
+    for (const f of OFF_FOODS) if (!have.has(f.id)) db.foods.push({ ...f });
+    db.version = 4;
+  }
   return db;
 }
 

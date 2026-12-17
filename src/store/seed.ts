@@ -1,3 +1,4 @@
+import { OFF_FOODS } from './foodCatalog';
 import type {
   DB, Student, Measurement, Exercise, Food, Meal, WorkoutPlan, NutritionPlan, Assessment, Chat, CalendarEvent,
   StaffMember, PlanVersion, WorkoutItem,
@@ -386,7 +387,7 @@ export function createSeed(): DB {
   ];
 
   return {
-    version: 3,
+    version: 4,
     quickReplies: [...DEFAULT_QUICK_REPLIES],
     currentUserId: 'st_marco',
     staff,
@@ -399,7 +400,7 @@ export function createSeed(): DB {
       { id: 'gr_1', studentId: 'al_4', name: 'Ginásio da Universidade, Aveiro', status: 'pendente', createdAt: addDays(T, -1) + 'T19:20:00' },
     ],
     workoutPlans,
-    foods,
+    foods: [...foods, ...OFF_FOODS],
     meals,
     nutritionPlans,
     recipeRequests: [
